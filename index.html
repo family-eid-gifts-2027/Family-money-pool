@@ -76,13 +76,16 @@
 <div id="pinMod" class="modal hidden"><div class="m-box"><h3 style="margin-bottom:10px">🔒 دخول الإدارة</h3><p style="color:var(--m);font-size:.88rem;margin-bottom:10px">أدخلي الرقم السري (الافتراضي 1234):</p><input type="password" id="pinIn" placeholder="****" inputmode="numeric"><div style="display:flex;gap:10px"><button class="btn bp" onclick="chkPin()">دخول</button><button class="btn bo" onclick="closePin()">إلغاء</button></div></div></div>
 <div id="toast" class="toast hidden"></div>
 <script type="module">
-  import { initializeApp } from "https://gstatic.com";
-  import { getDatabase, ref, onValue, set, update } from "https://gstatic.com";
+    const g = "https://gstatic.com";
+  const { initializeApp } = await import(g + "firebase-app.js");
+  const { getDatabase, ref, onValue, set, update } = await import(g + "firebase-database.js");
 
   const app = initializeApp({
     apiKey: "AIzaSyBctTDL3XH-cS0ZY_0O7R77KTqhnF6pHy8",
-    authDomain: "https://firebaseapp.com",
-    databaseURL: "https://firebaseio.com",
+    authDomain: "family-money-pool" + ".firebaseapp.com",
+    databaseURL: "https://family-money-pool-default-rtdb" + ".firebaseio.com",
+    projectId: "family-money-pool",
+
     projectId: "family-money-pool",
     storageBucket: "family-money-pool.firebasestorage.app",
     messagingSenderId: "329758536792",
