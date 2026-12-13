@@ -75,3 +75,133 @@
 </div>
 <div id="pinMod" class="modal hidden"><div class="m-box"><h3 style="margin-bottom:10px">🔒 دخول الإدارة</h3><p style="color:var(--m);font-size:.88rem;margin-bottom:10px">أدخلي الرقم السري (الافتراضي 1234):</p><input type="password" id="pinIn" placeholder="****" inputmode="numeric"><div style="display:flex;gap:10px"><button class="btn bp" onclick="chkPin()">دخول</button><button class="btn bo" onclick="closePin()">إلغاء</button></div></div></div>
 <div id="toast" class="toast hidden"></div>
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getDatabase, ref, onValue, set, update } from "https://gstatic.com";
+
+  const app = initializeApp({
+    apiKey: "AIzaSyBctTDL3XH-cS0ZY_0O7R77KTqhnF6pHy8",
+    authDomain: "https://firebaseapp.com",
+    databaseURL: "https://firebaseio.com",
+    projectId: "family-money-pool",
+    storageBucket: "family-money-pool.firebasestorage.app",
+    messagingSenderId: "329758536792",
+    appId: "1:329758536792:web:9a211e85fee10c5d73862d"
+  });
+  const db = getDatabase(app);
+  const MONTHS = ["نوفمبر 11", "ديسمبر 12", "يناير 1", "فبراير 2", "مارس 3", "ابريل 4"];
+  const INIT = {
+    m1:{name:"عبدالحكيم",share:500,payoutMonth:"نوفمبر 11",payments:{}},
+    m2:{name:"حارث",share:500,payoutMonth:"نوفمبر 11",payments:{}},
+    m3:{name:"ابراهيم",share:500,payoutMonth:"ديسمبر 12",payments:{}},
+    m4:{name:"اريج",share:500,payoutMonth:"ديسمبر 12",payments:{}},
+    m5:{name:"محمد ابراهيم",share:500,payoutMonth:"يناير 1",payments:{}},
+    m6:{name:"نبيلة",share:250,payoutMonth:"يناير 1",payments:{}},
+    m7:{name:"لينا",share:250,payoutMonth:"يناير 1",payments:{}},
+    m8:{name:"امل",share:500,payoutMonth:"فبراير 2",payments:{}},
+    m9:{name:"منال",share:500,payoutMonth:"فبراير 2",payments:{}},
+    m10:{name:"عادل",share:500,payoutMonth:"مارس 3",payments:{}},
+    m11:{name:"ريم",share:500,payoutMonth:"مارس 3",payments:{}},
+    m12:{name:"علي",share:500,payoutMonth:"ابريل 4",payments:{}},
+    m13:{name:"عبير",share:500,payoutMonth:"ابريل 4",payments:{}}
+  };
+  let data = { members: {}, adminPin: "1234" };
+
+  onValue(ref(db, 'jamiyah'), snap => {
+    const v = snap.val();
+    if (!v || !v.members) set(ref(db, 'jamiyah'), { members: INIT, adminPin: "1234" });
+    else { data = v; fillSel(); renderM(); renderAdm(); }
+  });
+
+  function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.remove('hidden'); setTimeout(()=>t.classList.add('hidden'),3000); }
+
+  function fillSel(){
+    const s = document.getElementById('mSel'), cur = s.value;
+    s.innerHTML = '<option value="">-- اختر الاسم --</option>';
+    Object.entries(data.members).forEach(([id,m]) => s.innerHTML += `<option value="${id}">${m.name}</option>`);
+    if(cur) s.value = cur;
+    const af = document.getElementById('actMon');
+    if(!af.options.length){ MONTHS.forEach(m => af.innerHTML += `<option value="${m}">${m}</option>`); af.value = "ديسمبر 12"; }
+  }
+
+  window.renderM = () => {
+    const id = document.getElementById('mSel').value, det = document.getElementById('mDet');
+    if(!id || !data.members[id]) return det.classList.add('hidden');
+    det.classList.remove('hidden');
+    const m = data.members[id], pays = m.payments || {};
+    const pCnt = MONTHS.filter(x => pays[x]).length;
+    document.getElementById('mName').textContent = m.name;
+    document.getElementById('mShare').textContent = `السهم: ${m.share} ر.س`;
+    document.getElementById('mPayOut').textContent = m.payoutMonth || "-";
+    document.getElementById('mTot').textContent = `${pCnt * m.share} ر.س`;
+    document.getElementById('mPaid').textContent = `${pCnt} من 6`;
+    document.getElementById('mRem').textContent = 6 - pCnt;
+    const ch = document.getElementById('mChips'), pm = document.getElementById('pMon');
+    ch.innerHTML = ''; pm.innerHTML = '';
+    MONTHS.forEach(x => {
+      const ok = !!pays[x];
+      ch.innerHTML += `<span class="chip ${ok?'paid':''}">${x} ${ok?'✅':'⏳'}</span>`;
+      if(!ok) pm.innerHTML += `<option value="${x}">${x}</option>`;
+    });
+    if(!pm.options.length) pm.innerHTML = '<option value="">تم سداد جميع الأشهر 🎉</option>';
+  };
+
+  window.payNow = () => {
+    const id = document.getElementById('mSel').value, mon = document.getElementById('pMon').value;
+    if(!id || !mon) return toast("اختر شهراً غير مدفوع");
+    const m = data.members[id];
+    if(m.payments && m.payments[mon]) return toast("مسجل مسبقاً!");
+    set(ref(db, `jamiyah/members/${id}/payments/${mon}`), { date: new Date().toISOString().split('T')[0], amount: m.share })
+      .then(() => toast(`تم تأكيد تحويل (${mon}) ✅`));
+  };
+
+  window.openPin = () => { document.getElementById('pinIn').value=''; document.getElementById('pinMod').classList.remove('hidden'); };
+  window.closePin = () => document.getElementById('pinMod').classList.add('hidden');
+  window.chkPin = () => {
+    if(document.getElementById('pinIn').value.trim() === String(data.adminPin || "1234")){
+      closePin(); document.getElementById('mView').classList.add('hidden'); document.getElementById('aView').classList.remove('hidden'); renderAdm();
+    } else toast("الرمز غير صحيح ❌");
+  };
+  window.exitAdm = () => { document.getElementById('aView').classList.add('hidden'); document.getElementById('mView').classList.remove('hidden'); };
+  window.swTab = n => {
+    document.getElementById('t1').classList.toggle('active', n===1); document.getElementById('t2').classList.toggle('active', n===2);
+    document.getElementById('sec1').classList.toggle('hidden', n!==1); document.getElementById('sec2').classList.toggle('hidden', n!==2);
+  };
+
+  window.renderAdm = () => {
+    const act = document.getElementById('actMon').value || "ديسمبر 12", tb = document.getElementById('aBody'), el = document.getElementById('editList');
+    tb.innerHTML = ''; el.innerHTML = '';
+    let col = 0, cnt = 0, tot = Object.keys(data.members).length;
+    Object.entries(data.members).forEach(([id,m]) => {
+      const pays = m.payments || {}, ok = !!pays[act], pCnt = MONTHS.filter(x => pays[x]).length;
+      if(ok){ col += Number(m.share); cnt++; }
+      tb.innerHTML += `<tr><td><b>${m.name}</b><br><small style="color:var(--m)">استلام: ${m.payoutMonth}</small></td><td>${m.share}</td><td>${ok?'<span class="b-ok">حوّل ✅</span>':'<span class="b-no">لم يحوّل ❌</span>'}</td><td>${pCnt}/${6-pCnt}</td><td><button onclick="togPay('${id}','${act}',${ok})" style="padding:4px 8px;border-radius:6px;border:1px solid var(--b);background:${ok?'#fee2e2':'#dcfce7'};font-weight:700">${ok?'إلغاء':'اعتماد'}</button></td></tr>`;
+      const opts = MONTHS.map(x => `<option value="${x}" ${m.payoutMonth===x?'selected':''}>${x}</option>`).join('');
+      el.innerHTML += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--b);gap:8px"><b>${m.name} (${m.share})</b><select style="margin:0;padding:6px;width:140px" onchange="updOut('${id}',this.value)">${opts}</select></div>`;
+    });
+    document.getElementById('aCol').textContent = `${col} ر.س`;
+    document.getElementById('aRat').textContent = `${cnt} / ${tot}`;
+  };
+
+  window.togPay = (id, mon, ok) => {
+    set(ref(db, `jamiyah/members/${id}/payments/${mon}`), ok ? null : { date: new Date().toISOString().split('T')[0], amount: data.members[id].share })
+      .then(() => toast(ok ? "تم الإلغاء" : "تم الاعتماد ✅"));
+  };
+  window.updOut = (id, mon) => update(ref(db, `jamiyah/members/${id}`), { payoutMonth: mon }).then(() => toast("تم التحديث ✅"));
+  window.savePin = () => {
+    const p = document.getElementById('newPin').value.trim();
+    if(p.length < 4) return toast("4 أرقام على الأقل");
+    set(ref(db, 'jamiyah/adminPin'), p).then(() => { document.getElementById('newPin').value=''; toast("تم حفظ الرمز 🔒"); });
+  };
+  window.waMsg = d => {
+    const act = document.getElementById('actMon').value || "ديسمبر 12";
+    const rem = Object.values(data.members).filter(m => !(m.payments && m.payments[act])).map(m => `- ${m.name} (${m.share} ر.س)`);
+    const url = window.location.href;
+    const msg = d==='27'
+      ? `مساء الخير جميعاً 🌿\nتذكير لطيف ببدء موعد تحويل قسط الجمعية لشهر *(${act})*.\nيرجى التحويل وتأكيد العملية عبر الرابط:\n${url}\n\nشاكرين التزامكم 🤍`
+      : `صباح الخير للجميع 🤍\nتذكير أخير (يوم 1) بتحويل قسط الجمعية لشهر *(${act})* قبل الصرف.${rem.length?`\n\nالمتبقون:\n${rem.join('\n')}`:'\n\nالجميع أتم التحويل 🎉'}\n\nرابط التأكيد:\n${url}`;
+    window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+  };
+</script>
+</body>
+</html>
